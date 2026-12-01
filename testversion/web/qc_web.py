@@ -39,7 +39,11 @@ CONFIG_PATH = Path(os.environ.get("QC_WEB_CONFIG") or HERE / "web_config.json")
 STATIC = HERE / "static"
 STATIC_FILES = {"/static/app.js": "application/javascript; charset=utf-8",
                 "/static/style.css": "text/css; charset=utf-8",
-                "/static/guide.css": "text/css; charset=utf-8"}
+                "/static/guide.css": "text/css; charset=utf-8",
+                "/favicon.ico": "image/x-icon",
+                "/apple-touch-icon.png": "image/png",
+                "/static/icon-192.png": "image/png",
+                "/static/icon-512.png": "image/png"}
 KIT_DIR = STATIC / "kit"
 KIT_FILES = {"HUONG_DAN.md", "AI_GUIDE.md", "qc_alpha_api.rs", "alpha_template.rs", "example_ma_cross_bar.rs",
              "example_tick_range_breakout.rs", "reserved_names.txt", "local_check.rs"}
