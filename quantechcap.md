@@ -124,6 +124,8 @@ OS2 cho loại 2 (2026-11-21, Dương quyết, THAY ĐỔI NGUYÊN TẮC "OS2 kh
 Cập nhật dữ liệu tick hằng tuần (2026-11-22, Dương duyệt): datasync\qc_data_update.py nối tiếp rust-quant\data-tickstory từ Dukascopy (49 symbol) và Binance (*_BN), sinh tiếp USDHKD peg, kéo dài swap synthetic (FX theo lãi suất dòng cuối, XAU/chỉ số xấp xỉ). Chỉ ghi nối tiếp, kiểm chỗ nối từng tick, sổ ghi + tự khôi phục, --rollback. Task Scheduler QuanTechCap_data_update Chủ nhật 04:00; desk chờ khi đang ghi. Đã kiểm 10 symbol trùng từng byte trên bản sao. Rủi ro: Dukascopy chậm/503 làm lần chạy dừng sớm (tuần sau tải tiếp); Tickstory không dùng xuất dữ liệu nữa. Việc mở: đồng bộ symbol tùy chỉnh *_Tickstory trong MT5 (cần service MQL5).
 Hardening VPS đã làm: chặn cổng 81 (admin NPM) và 9443 (Portainer) từ internet bằng DOCKER-USER trong /etc/ufw/after.rules, after6.rules (vào qua SSH tunnel); tắt SSH mật khẩu (kiểm phiên khóa mới OK); fail2ban sshd; unattended-upgrades vốn đã bật. Sao lưu cấu hình trước khi sửa: /opt/backup/pre-qc-20261028-1510.
 
+Không bật cửa sổ khi chạy job (2026-12-02, Dương đồng ý sửa ngoài repo): rq_run.py (claude_traders\_shared	ools) thêm CREATE_NO_WINDOW cho engine CLI, tasklist, rq_eval; trước đó mỗi job mở một cửa sổ console chiếm chuột. Bản cũ: rq_run.py.bak-20261202-nowindow. Đã kiểm bằng 2 smoke detached + theo dõi EnumWindows (không cửa sổ mới), có đối chứng.
+
 Chưa làm: cắt dữ liệu `data-is` (hiện `data_folder` trỏ thẳng vào `data-tickstory` đầy đủ), tài khoản Windows quyền thấp, cổng OS1, sao lưu, hạn mức và ledger.
 
 Lưu ý bảo mật: token desk nằm dạng chữ thường trong `desk_config.json` và `web_config.json`. Cần đổi và quản lý riêng trước khi đưa lên VPS. Bật `secure_cookie` khi dùng HTTPS.
