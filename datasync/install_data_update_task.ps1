@@ -1,5 +1,5 @@
 # Đăng ký tác vụ Task Scheduler "QuanTechCap_data_update": cập nhật data-tickstory + swap hằng tuần,
-# Thứ Bảy 06:00 (Dương đổi 2026-12-05; trước đó Chủ nhật 04:00 từ 2026-11-22). Chạy bỏ lỡ (máy tắt) thì chạy ngay khi có thể.
+# Thứ Bảy 09:00 giờ VN (Dương đổi 2026-12-05 để lấy trọn tuần: chạy lúc 02:00 UTC, lấy tới giờ hiện tại - 3h; trước đó Chủ nhật 04:00). Chạy bỏ lỡ (máy tắt) thì chạy ngay khi có thể.
 # Không giới hạn thời gian (Dukascopy có lúc rất chậm, lần đầu có thể mất nhiều giờ). Không chạy chồng.
 #
 #   powershell -ExecutionPolicy Bypass -File install_data_update_task.ps1          # đăng ký
@@ -14,7 +14,7 @@ $script = Join-Path $here "qc_data_update.py"
 $user = "$env:USERDOMAIN\$env:USERNAME"
 
 $action = New-ScheduledTaskAction -Execute $py -Argument "`"$script`" --run" -WorkingDirectory $here
-$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At 06:00
+$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Saturday -At 09:00
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
     -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Seconds 0) -MultipleInstances IgnoreNew

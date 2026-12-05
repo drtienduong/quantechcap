@@ -1,7 +1,7 @@
 """Cập nhật hằng tuần dữ liệu tick của rust-quant (data-tickstory) + swap synthetic, chỉ GHI NỐI TIẾP.
 
 Dương duyệt 2026-11-22: tải Dukascopy (thay Tickstory), Binance cho *_BN, USDHKD sinh tiếp theo peg 7.80,
-swap synthetic kéo dài bằng lãi suất của dòng cuối (xấp xỉ). Chạy thứ Bảy 06:00 giờ VN (Task Scheduler QuanTechCap_data_update).
+swap synthetic kéo dài bằng lãi suất của dòng cuối (xấp xỉ). Chạy thứ Bảy 09:00 giờ VN (Task Scheduler QuanTechCap_data_update).
 
 Quy ước (đã kiểm khớp 100% với file Tickstory xuất trên 9 symbol/ngày):
   Dukascopy bi5 '>IIIff' (ms trong giờ, ask, bid, vol ask, vol bid; THÁNG 0-based, giờ UTC)
