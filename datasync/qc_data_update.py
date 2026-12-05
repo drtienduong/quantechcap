@@ -1,7 +1,7 @@
 """Cập nhật hằng tuần dữ liệu tick của rust-quant (data-tickstory) + swap synthetic, chỉ GHI NỐI TIẾP.
 
 Dương duyệt 2026-11-22: tải Dukascopy (thay Tickstory), Binance cho *_BN, USDHKD sinh tiếp theo peg 7.80,
-swap synthetic kéo dài bằng lãi suất của dòng cuối (xấp xỉ). Chạy Chủ nhật 04:00 (Task Scheduler QuanTechCap_data_update).
+swap synthetic kéo dài bằng lãi suất của dòng cuối (xấp xỉ). Chạy thứ Bảy 06:00 giờ VN (Task Scheduler QuanTechCap_data_update).
 
 Quy ước (đã kiểm khớp 100% với file Tickstory xuất trên 9 symbol/ngày):
   Dukascopy bi5 '>IIIff' (ms trong giờ, ask, bid, vol ask, vol bid; THÁNG 0-based, giờ UTC)
@@ -403,15 +403,26 @@ def stage_binance(sym, today):
 
 
 def verify_binance_join(sym):
-    """Dựng lại tháng chứa tick cuối của .bin từ zip tháng (đã có sẵn) và so 2000 tick cuối."""
+    """Dựng lại đoạn chứa tick cuối của .bin từ zip Binance và so 2000 tick cuối.
+    Ưu tiên zip tháng; tháng chưa kết thúc (Binance chỉ phát hành zip tháng sau khi hết tháng) thì dùng zip ngày:
+    ngày của tick cuối + 2 ngày trước (1m: 1440 nến/ngày, cần đủ 2000)."""
     pair, iv = sym[:-3], ("1s" if sym in BN_1S else "1m")
     n, _ = bin_info(sym)
     last = read_recs(sym, n - 1, 1)[0]
     d = dt_of(int(last["date"]))
     b = bn_zip(pair, iv, "monthly", f"{d:%Y-%m}")
-    if b is None:
-        return "không có zip tháng để đối chiếu"
-    ct, close, vol = bn_parse(b)
+    if b is not None:
+        ct, close, vol = bn_parse(b)
+    else:
+        parts = []
+        for k in (2, 1, 0):
+            bd = bn_zip(pair, iv, "daily", f"{d - timedelta(days=k):%Y-%m-%d}")
+            if bd is None:
+                if k == 0:
+                    return "không có zip tháng hay zip ngày để đối chiếu"
+                continue
+            parts.append(bn_parse(bd))
+        ct, close, vol = (np.concatenate([x[i] for x in parts]) for i in range(3))
     ok = (close > 0) & np.concatenate(([True], np.diff(ct) > 0))
     if iv == "1s":
         ok &= (vol > 0) | np.concatenate(([True], np.diff(close) != 0))
@@ -420,9 +431,86 @@ def verify_binance_join(sym):
     lk = (int(last["date"]), int(last["tod"]))
     idx = np.nonzero((r["date"] == lk[0]) & (r["tod"] == lk[1]))[0]
     if not idx.size:
-        return "tick cuối của .bin không có trong zip tháng"
+        return "tick cuối của .bin không có trong zip đối chiếu"
     seg = r[idx[0] - 1999: idx[0] + 1]
     return "khớp" if same(seg, tail) else "KHÔNG khớp"
+
+
+# ---------------- báo Telegram ----------------
+NOTIFY_ENV = Path(os.environ.get("QC_NOTIFY_ENV") or r"C:\Claude\agents\quantechcap-platform\.env")
+
+
+def notify_telegram(text):
+    """Gửi tin cho Dương qua bot quantechcap-platform (token + user id đọc từ .env của bot, không in ra log).
+    Lỗi gửi chỉ ghi log, không làm hỏng lần cập nhật."""
+    try:
+        env = {}
+        for ln in NOTIFY_ENV.read_text(encoding="utf-8").splitlines():
+            if "=" in ln and not ln.lstrip().startswith("#"):
+                k, v = ln.split("=", 1)
+                env[k.strip()] = v.strip().strip('"').strip("'")
+        tok = env.get("TELEGRAM_BOT_TOKEN", "")
+        chat = next((c.strip() for c in env.get("ALLOWED_USER_IDS", "").split(",") if c.strip()), "")
+        if not tok or not chat:
+            log("Telegram: thiếu token hoặc user id trong .env của bot, không gửi")
+            return False
+        body = json.dumps({"chat_id": chat, "text": text[:4000], "disable_web_page_preview": True}).encode()
+        for i in range(3):
+            try:
+                req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=body,
+                                             headers={"Content-Type": "application/json"})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    if r.status == 200:
+                        log("Telegram: đã gửi tóm tắt")
+                        return True
+            except Exception as e:  # noqa: BLE001 - không in e (có thể chứa URL kèm token)
+                log(f"Telegram: lần {i + 1} lỗi {type(e).__name__} {getattr(e, 'code', '')}")
+                time.sleep(5)
+    except Exception as e:  # noqa: BLE001
+        log(f"Telegram: lỗi {type(e).__name__}")
+    return False
+
+
+def summary_text(report):
+    """Tóm tắt ngắn một lần cập nhật cho Telegram (không có bí mật, không bảng)."""
+    def ymd(x):
+        x = str(x)
+        return f"{x[:4]}-{x[4:6]}-{x[6:8]}"
+    staged = {m["sym"]: m for m in report.get("staged", [])}
+    app = report.get("appended", {})
+    errs = report.get("errors", [])
+    n_err = len(errs) + (1 if (report.get("mt5") or {}).get("error") else 0)
+    lines = [f"QuanTechCap: cập nhật dữ liệu tick {report.get('start', '')[:16]}, {report.get('minutes', '?')} phút, "
+             f"{'KHÔNG LỖI' if not n_err else f'{n_err} LỖI'}"]
+    for name, keep in (("FX/chỉ số/kim loại", lambda s: not s.endswith("_BN")), ("Binance", lambda s: s.endswith("_BN"))):
+        syms = [s for s in staged if keep(s)]
+        if not syms:
+            continue
+        done = [s for s in syms if app.get(s)]
+        ends = sorted((staged[s]["last_new"][0], s) for s in done if staged[s].get("last_new"))
+        t = f"{name}: nối {len(done)}/{len(syms)} symbol, +{sum(app.get(s, 0) for s in done):,} tick"
+        if ends:
+            days = [d for d, _ in ends]
+            mode = max(set(days), key=days.count)
+            t += f", phần lớn tới {ymd(mode)}"
+            late = [f"{x} {ymd(d)}" for d, x in ends if d < mode]
+            if late:
+                t += f"; chậm hơn: {', '.join(late[:5])}" + (f" và {len(late) - 5} symbol khác" if len(late) > 5 else "")
+        lines.append(t)
+    sw = report.get("swap_rows_added")
+    if sw is not None:
+        lines.append(f"Swap: +{sum(sw.values())} dòng ở {len(sw)} file")
+    mt = report.get("mt5")
+    if mt:
+        lines.append(f"MT5: {mt['error']}" if mt.get("error") else
+                     f"MT5: {len(mt.get('done', []))} symbol, +{sum(x.get('added', 0) for x in mt.get('done', [])):,} tick")
+    for e in errs[:10]:
+        who = e.get("sym") or e.get("swap") or ("MT5" if e.get("mt5") else "")
+        lines.append(f"- {who}: {str(e.get('error', ''))[:160]}")
+    if len(errs) > 10:
+        lines.append(f"... và {len(errs) - 10} lỗi khác")
+    lines.append(f"Báo cáo: {REPORT}")
+    return chr(10).join(lines)
 
 
 # ---------------- USDHKD peg ----------------
@@ -699,8 +787,12 @@ def main():
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--no-swap", action="store_true")
     ap.add_argument("--no-mt5", action="store_true")
+    ap.add_argument("--no-notify", action="store_true", help="không gửi tóm tắt Telegram sau --run")
+    ap.add_argument("--notify-test", action="store_true", help="gửi lại tóm tắt của last_report.json rồi thoát")
     ap.add_argument("syms", nargs="*")
     a = ap.parse_args()
+    if a.notify_test:
+        return 0 if notify_telegram(summary_text(json.loads(REPORT.read_text(encoding="utf-8")))) else 1
     for d in (WORK, LOGS, STAGE):
         d.mkdir(parents=True, exist_ok=True)
     LOG_FILE = LOGS / time.strftime("update_%Y%m%d_%H%M%S.log")
@@ -817,8 +909,15 @@ def main():
     report["minutes"] = round((time.time() - t0) / 60, 1)
     REPORT.write_text(json.dumps(report, indent=1, ensure_ascii=False), encoding="utf-8")
     log(f"xong sau {report['minutes']} phút, {len(errors)} lỗi")
+    if a.run and not a.no_notify:
+        notify_telegram(summary_text(report))
     return 1 if errors else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001 - lần chạy hỏng giữa chừng: vẫn báo cho Dương
+        if "--run" in sys.argv:
+            notify_telegram(f"QuanTechCap: cập nhật dữ liệu tick DỪNG VÌ LỖI: {type(e).__name__}: {str(e)[:300]}")
+        raise
