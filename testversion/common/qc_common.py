@@ -316,7 +316,7 @@ def parse_tester_inputs(ini_text):
 # ---------- OS1: cùng công thức với rq_eval.py (tools dùng chung của trader) ----------
 OS1_IS_END, OS1_OS_END = "20240101", "20260101"
 OS_RATIO = 0.7
-CRYPTO_SYMBOLS = {"BTCUSD", "ETHUSD", "BTCUSDT_BN", "ETHUSDT_BN"}
+CRYPTO_SYMBOLS = {"BTCUSD", "ETHUSD", "BTCUSDT_BN", "ETHUSDT_BN", "BNBUSDT_BN", "LTCUSDT_BN", "NEOUSDT_BN"}  # 2026-12-07 thêm BNB/LTC/NEO, khớp rq_eval
 ANN_FX, ANN_CRYPTO = 260, 365
 
 
