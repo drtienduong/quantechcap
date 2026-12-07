@@ -75,6 +75,7 @@ Cloudflare: một bản ghi A `research.quantechcap.com` trỏ về VPS (không 
 - IS: từ đầu dữ liệu đến 2024-01-01. OS1: 2024 đến 2026. OS2: từ 2026-01-01, holdout mù chỉ Dương dùng.
 - Trader không được thấy OS1 của mọi biến thể (tránh chọn tham số theo OS1, tức overfit). Web chỉ đăng bản IS-only.
 - OS2 không lên web cho tài khoản loại 1. Từ 2026-11-21 (Dương quyết) tài khoản loại 2 chạy và xem được cả OS2 (xem mục "OS2 cho loại 2").
+- Luật crypto (IS >= 5.9 năm, Sharpe sqrt(365), TIT 7/7) áp khi mọi symbol thuộc BTCUSD, ETHUSD và 5 symbol Binance `_BN` (BTC, ETH, BNB, LTC, NEO). Trước 2026-12-07 thiếu BNB/LTC/NEO nên các run có 3 symbol này bị chấm theo luật FX (đòi IS 9.9 năm) và trượt oan; đã sửa rq_eval (3 bản) và qc_common, chấm lại report trader.
 - Tên alpha có đuôi `_<tên trader>` (ví dụ `alpha_breakout_day_duong_nguyen`). Desk chỉ liệt kê alpha khớp đuôi này. Từ 2026-11-11 trader nộp với tên tùy ý: platform tự thêm đuôi cố định của tài khoản (không thêm lần nữa nếu đã có) và desk tự đặt `fn name()` theo tên cuối.
 
 ---
